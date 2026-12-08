@@ -64,5 +64,5 @@ Audit remarks are classified using keyword-based rules. Unusual phrasing, contex
 
 ## Author
 
-**A. Sumit Ranjan**  
+**A Sumit Ranjan**  
 Contact: <sumitworkcode@gmail.com>
