@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="GridAudit"/>
+<meta name="theme-color" content="#ffb020"/>
+<link rel="manifest" href="./manifest.json"/>
+<link rel="apple-touch-icon" href="./icon-192.png"/>
+<title>Grid Audit Visualizer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#07090f; --s1:#0e1320; --s2:#141c2e; --s3:#1a2338;
+  --border:#243050; --amber:#ffb020; --amberlo:rgba(255,176,32,.1);
+  --green:#00e676; --red:#ff3d57; --blue:#40b4ff;
+  --text:#c8d4ea; --muted:#4a5c7a;
+  --mono:'JetBrains Mono',monospace; --sans:'DM Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--sans)}
+body::before{content:'';position:fixed;inset:0;
+  background-image:radial-gradient(rgba(255,176,32,.05) 1px,transparent 1px);
+  background-size:30px 30px;pointer-events:none;z-index:0}
+
+/* INSTALL BANNER */
+#install-banner{
+  display:none;position:fixed;bottom:0;left:0;right:0;z-index:1000;
+  background:var(--s2);border-top:1px solid var(--amber);
+  padding:14px 20px;align-items:center;gap:14px;
+  box-shadow:0 -4px 24px rgba(0,0,0,.5)}
+#install-banner p{flex:1;font-size:13px;color:var(--text);line-height:1.4}
+#install-banner p strong{color:var(--amber);display:block;margin-bottom:2px}
+.ibtn{padding:9px 18px;border-radius:7px;border:none;cursor:pointer;
+  font-family:var(--mono);font-size:12px;font-weight:700}
+.ibtn-install{background:var(--amber);color:#07090f}
+.ibtn-dismiss{background:transparent;color:var(--muted);border:1px solid var(--border)}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:200;height:56px;
+  background:rgba(7,9,15,.96);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:12px}
+.nav-bolt{width:28px;height:28px;background:var(--amber);flex-shrink:0;
+  clip-path:polygon(55% 0%,100% 45%,62% 45%,45% 100%,0% 55%,38% 55%)}
+.nav-title{font-family:var(--mono);font-size:13px;font-weight:700;
+  color:#fff;letter-spacing:2px}
+.nav-title span{color:var(--amber)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.live-dot{width:7px;height:7px;background:var(--green);border-radius:50%;animation:blink 1.8s ease infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.clock{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+/* PAGE */
+.page{max-width:1300px;margin:0 auto;padding:20px 14px 100px;position:relative;z-index:1}
+
+/* UPLOAD CARD */
+#upload-card{
+  background:var(--s1);border:1.5px dashed var(--border);
+  border-radius:16px;padding:44px 20px 38px;text-align:center;
+  transition:border-color .25s,background .25s}
+#upload-card.drag-over{border-color:var(--amber);background:rgba(255,176,32,.04)}
+#upload-card .up-icon{font-size:52px;display:block;margin-bottom:16px;
+  filter:drop-shadow(0 0 16px rgba(255,176,32,.3))}
+#upload-card h2{font-size:20px;font-weight:700;color:#fff;margin-bottom:8px}
+#upload-card p{font-size:14px;color:var(--muted);margin-bottom:20px}
+.fmt-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:24px}
+.fpill{background:var(--s3);border:1px solid var(--border);
+  padding:4px 12px;border-radius:20px;font-family:var(--mono);font-size:12px}
+#fileInput{display:none}
+.upload-btn{display:inline-flex;align-items:center;gap:8px;
+  background:var(--amber);color:#07090f;
+  font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:1px;
+  padding:13px 28px;border-radius:9px;cursor:pointer;
+  border:none;transition:filter .2s,transform .15s;-webkit-tap-highlight-color:transparent}
+.upload-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.upload-btn:active{transform:scale(.97)}
+#file-pill{display:none;margin-top:18px;
+  background:var(--amberlo);border:1px solid var(--amber);
+  color:var(--amber);font-family:var(--mono);font-size:12px;
+  padding:6px 16px;border-radius:20px;
+  align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
+
+/* SHEET TABS */
+#sheet-tabs{display:none;gap:8px;margin:20px 0 0;flex-wrap:wrap}
+.stab{background:var(--s2);border:1px solid var(--border);color:var(--muted);
+  padding:8px 16px;border-radius:7px;font-family:var(--mono);font-size:12px;
+  cursor:pointer;transition:all .2s;-webkit-tap-highlight-color:transparent}
+.stab.active{background:var(--amberlo);border-color:var(--amber);color:var(--amber)}
+
+/* SELECTOR */
+#sel-row{display:none;align-items:center;gap:12px;margin:20px 0;flex-wrap:wrap}
+#sel-row label{font-family:var(--mono);font-size:10px;color:var(--muted);
+  letter-spacing:2px;text-transform:uppercase;white-space:nowrap}
+#gridSelect{flex:1;min-width:220px;
+  background:var(--s1);border:1px solid var(--border);color:#fff;
+  padding:12px 14px;border-radius:8px;font-family:var(--sans);font-size:14px;
+  appearance:none;cursor:pointer;outline:none;transition:border-color .2s}
+#gridSelect:focus{border-color:var(--amber)}
+
+/* DASHBOARD */
+#dash{display:none}
+
+/* STAT CARDS */
+.stat-row{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:16px}
+@media(min-width:600px){.stat-row{grid-template-columns:repeat(4,1fr)}}
+.sc{background:var(--s1);border:1px solid var(--border);
+  border-radius:10px;padding:16px;overflow:hidden;position:relative}
+.sc::after{content:'';position:absolute;left:0;bottom:0;right:0;height:3px}
+.sc.tot::after{background:var(--blue)} .sc.ok::after{background:var(--green)}
+.sc.bad::after{background:var(--red)}  .sc.rev::after{background:var(--amber)}
+.sc-lbl{font-family:var(--mono);font-size:9px;color:var(--muted);
+  letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+.sc-val{font-size:36px;font-weight:700;line-height:1}
+.sc.tot .sc-val{color:var(--blue)}  .sc.ok .sc-val{color:var(--green)}
+.sc.bad .sc-val{color:var(--red)}   .sc.rev .sc-val{color:var(--amber)}
+.sc-sub{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* CHARTS */
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+@media(min-width:900px){.cgrid{grid-template-columns:300px 1fr 1fr}}
+.cc{background:var(--s1);border:1px solid var(--border);border-radius:10px;padding:18px}
+.cc h4{font-family:var(--mono);font-size:9px;letter-spacing:2px;
+  text-transform:uppercase;color:var(--muted);margin-bottom:14px}
+.cc.full{grid-column:1/-1}
+.g-center{text-align:center}
+.g-pct{font-family:var(--mono);font-size:42px;font-weight:700}
+.g-lbl{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* TABLE */
+#tbl-wrap{background:var(--s1);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.tbar{padding:12px 16px;border-bottom:1px solid var(--border);
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tbar h4{font-family:var(--mono);font-size:10px;letter-spacing:2px;
+  color:var(--muted);text-transform:uppercase;flex:1;min-width:80px}
+.tsearch{background:var(--s2);border:1px solid var(--border);color:#fff;
+  padding:8px 12px;border-radius:7px;font-size:13px;outline:none;
+  flex:1;min-width:140px;transition:border-color .2s}
+.tsearch:focus{border-color:var(--amber)}
+.tfilter{background:var(--s2);border:1px solid var(--border);color:var(--text);
+  padding:8px 10px;border-radius:7px;font-size:12px;outline:none;cursor:pointer}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{background:var(--s2);padding:10px 14px;text-align:left;
+  border-bottom:1px solid var(--border);font-family:var(--mono);
+  font-size:9px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;white-space:nowrap}
+tbody tr{border-bottom:1px solid rgba(36,48,80,.5)}
+tbody tr:active{background:var(--s2)}
+tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
+.num{font-family:var(--mono);font-size:10px;color:var(--muted);width:36px}
+.itm{font-weight:500;color:#dde6f8}
+.chip{display:inline-block;padding:3px 9px;border-radius:4px;
+  font-family:var(--mono);font-size:9px;letter-spacing:.5px;white-space:nowrap}
+.ck  {background:rgba(0,230,118,.12);color:var(--green);border:1px solid rgba(0,230,118,.3)}
+.cbad{background:rgba(255,61,87,.12); color:var(--red);  border:1px solid rgba(255,61,87,.3)}
+.crev{background:rgba(255,176,32,.12);color:var(--amber);border:1px solid rgba(255,176,32,.3)}
+.cna {background:rgba(74,92,122,.15); color:var(--muted);border:1px solid rgba(74,92,122,.3)}
+.sec-row td{background:var(--s3)!important;font-family:var(--mono);
+  font-size:10px;color:var(--amber)!important;letter-spacing:1px;
+  text-transform:uppercase;font-weight:700;padding:8px 14px!important}
+.empty{text-align:center;padding:40px;color:var(--muted);font-family:var(--mono);font-size:12px}
+.fade{animation:fu .25s ease both}
+@keyframes fu{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<!-- INSTALL BANNER -->
+<div id="install-banner">
+  <p><strong>📲 Install GridAudit App</strong>Add to your home screen for offline access</p>
+  <button class="ibtn ibtn-dismiss" id="banner-dismiss">Not now</button>
+  <button class="ibtn ibtn-install" id="banner-install">Install</button>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-bolt"></div>
+  <div class="nav-title">GRID<span>AUDIT</span></div>
+  <div class="nav-right">
+    <div class="live-dot"></div>
+    <span class="clock" id="clock">--:--:--</span>
+  </div>
+</nav>
+
+<div class="page">
+
+  <!-- UPLOAD -->
+  <div id="upload-card">
+    <span class="up-icon">📊</span>
+    <h2>Grid Substation Audit</h2>
+    <p>Upload your audit file to visualize substation data</p>
+    <div class="fmt-row">
+      <span class="fpill">📗 .xlsx</span>
+      <span class="fpill">📘 .xls</span>
+      <span class="fpill">📄 .csv</span>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv"/>
+    <label for="fileInput" class="upload-btn">📂 &nbsp;Choose File</label>
+    <div id="file-pill"></div>
+  </div>
+
+  <!-- SHEET TABS -->
+  <div id="sheet-tabs"></div>
+
+  <!-- SELECTOR -->
+  <div id="sel-row">
+    <label>Substation ▸</label>
+    <select id="gridSelect">
+      <option value="">— Select a Grid Substation —</option>
+    </select>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dash">
+    <div class="stat-row">
+      <div class="sc tot"><div class="sc-lbl">Total</div><div class="sc-val" id="s-tot">0</div><div class="sc-sub">checks</div></div>
+      <div class="sc ok"> <div class="sc-lbl">OK</div>   <div class="sc-val" id="s-ok">0</div> <div class="sc-sub">compliant</div></div>
+      <div class="sc bad"><div class="sc-lbl">Issues</div><div class="sc-val" id="s-bad">0</div><div class="sc-sub">attention</div></div>
+      <div class="sc rev"><div class="sc-lbl">Review</div><div class="sc-val" id="s-rev">0</div><div class="sc-sub">pending</div></div>
+    </div>
+    <div class="cgrid">
+      <div class="cc"><h4>Status Breakdown</h4><canvas id="donut" height="220"></canvas></div>
+      <div class="cc"><h4>Health Score</h4>
+        <div class="g-center">
+          <canvas id="gauge" height="150"></canvas>
+          <div class="g-pct" id="g-pct">–</div>
+          <div class="g-lbl">compliance index</div>
+        </div>
+      </div>
+      <div class="cc"><h4>Category Radar</h4><canvas id="radar" height="220"></canvas></div>
+      <div class="cc full"><h4>Top Items — Detail Depth</h4><canvas id="bar" height="140"></canvas></div>
+    </div>
+    <div id="tbl-wrap">
+      <div class="tbar">
+        <h4 id="tbl-title">RECORDS</h4>
+        <input class="tsearch" id="search" type="text" placeholder="🔍 Search…"/>
+        <select class="tfilter" id="flt">
+          <option value="">All</option>
+          <option value="ok">✅ OK</option>
+          <option value="bad">🔴 Issues</option>
+          <option value="rev">🟡 Review</option>
+          <option value="na">⚪ N/A</option>
+        </select>
+      </div>
+      <div class="tscroll">
+        <table>
+          <thead><tr><th>#</th><th>Audit Item</th><th>Status</th><th>Remarks</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div style="text-align:center;padding:40px 20px 60px;position:relative;z-index:1">
+  <div style="display:inline-block;background:#0e1320;border:1px solid #243050;border-radius:14px;padding:20px 32px">
+    <div style="font-family:'DM Sans',sans-serif;font-size:15px;color:#c8d4ea;margin-bottom:6px">
+      Made by <strong style="color:#ffb020">A. Sumit Ranjan</strong> with love 💖
+    </div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#4a5c7a">
+      For any error email —
+      <a href="mailto:sumitworkcode@gmail.com" style="color:#ffb020;text-decoration:none">sumitworkcode@gmail.com</a>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── PWA: Register Service Worker ──────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(r => console.log('SW registered:', r.scope))
+      .catch(e => console.warn('SW failed:', e));
+  });
+}
+
+// ── PWA: Install prompt ────────────────────────────────────────────────
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').style.display = 'flex';
+});
+document.getElementById('banner-install').addEventListener('click', () => {
+  document.getElementById('install-banner').style.display = 'none';
+  if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
+});
+document.getElementById('banner-dismiss').addEventListener('click', () => {
+  document.getElementById('install-banner').style.display = 'none';
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').style.display = 'none';
+});
+
+// ── Clock ──────────────────────────────────────────────────────────────
+setInterval(() => { document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8); }, 1000);
+
+Chart.defaults.color = '#4a5c7a';
+Chart.defaults.font.family = "'JetBrains Mono',monospace";
+Chart.defaults.font.size = 11;
+
+let charts = {}, allRows = [], wb = null;
+
+function classify(v) {
+  if (v === null || v === undefined || String(v).trim() === '') return 'na';
+  const s = String(v).toLowerCase();
+  if (/\b(ok|good|pass(ed)?|complian|satisfact|yes|done|complet|normal|no fault|no defect|serviceable|available|maintain|within limit|functional|operational|aware|allot)\b/.test(s)) return 'ok';
+  if (/\b(fail|fault|defect|issue|problem|error|bad|not ok|non.?comp|overdue|expir|missing|replace|urgent|damage|deteriorat|broken|corrod|critical|high value|needed|required|not available)\b/.test(s)) return 'bad';
+  if (/\b(partial|pending|review|monitor|tbc|n\/a|na|not applicable|not tested|not inspected|scheduled|will be done)\b/.test(s)) return 'rev';
+  if (/^[\d\s.,\-\/]+([A-Za-z%°Ω]+)?$/.test(String(v).trim())) return 'ok';
+  return 'rev';
+}
+const chipLabel = { ok:'✔ OK', bad:'✖ ISSUE', rev:'◐ REVIEW', na:'— N/A' };
+const chipCls   = { ok:'ck', bad:'cbad', rev:'crev', na:'cna' };
+
+function parseCSV(text) {
+  return text.split('\n').map(line => {
+    let arr=[],q=false,col='';
+    for(let i=0;i<line.length;i++){
+      let c=line[i],n=line[i+1];
+      if(c==='"'&&q&&n==='"'){col+=c;i++;continue}
+      if(c==='"'){q=!q;continue}
+      if(c===','&&!q){arr.push(col.trim());col='';continue}
+      col+=c;
+    }
+    arr.push(col.trim());return arr;
+  });
+}
+
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  if(e.target.files[0]) handleFile(e.target.files[0]);
+});
+const card = document.getElementById('upload-card');
+card.addEventListener('dragover', e=>{e.preventDefault();card.classList.add('drag-over')});
+card.addEventListener('dragleave', ()=>card.classList.remove('drag-over'));
+card.addEventListener('drop', e=>{e.preventDefault();card.classList.remove('drag-over');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0])});
+
+function handleFile(file) {
+  const pill = document.getElementById('file-pill');
+  pill.innerHTML = `📄 ${file.name} · ${(file.size/1024).toFixed(1)} KB`;
+  pill.style.display = 'flex';
+  const ext = file.name.split('.').pop().toLowerCase();
+  const reader = new FileReader();
+  if(ext==='csv'){
+    reader.onload = e => { document.getElementById('sheet-tabs').style.display='none'; processMatrix(parseCSV(e.target.result)); };
+    reader.readAsText(file);
+  } else {
+    reader.onload = e => { wb = XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true}); buildTabs(wb.SheetNames); };
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+function buildTabs(names) {
+  const c = document.getElementById('sheet-tabs');
+  c.innerHTML=''; c.style.display='flex';
+  names.forEach((name,i) => {
+    const btn = document.createElement('button');
+    btn.className='stab'+(i===0?' active':'');
+    btn.textContent=name;
+    btn.onclick=()=>{ document.querySelectorAll('.stab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); activateSheet(name); };
+    c.appendChild(btn);
+  });
+  activateSheet(names[0]);
+}
+function activateSheet(name) {
+  const ws = wb.Sheets[name];
+  processMatrix(XLSX.utils.sheet_to_json(ws,{header:1,defval:''}));
+}
+
+function processMatrix(matrix) {
+  let gridRow=-1;
+  for(let i=0;i<Math.min(matrix.length,15);i++){
+    if(matrix[i].slice(2).some(c=>String(c).toLowerCase().includes('grid'))){gridRow=i;break}
+  }
+  if(gridRow===-1) for(let i=0;i<Math.min(matrix.length,15);i++){
+    if(matrix[i].slice(2).filter(c=>String(c).trim()!=='').length>=2){gridRow=i;break}
+  }
+  if(gridRow===-1){alert('Cannot detect header row.');return}
+
+  const hdr = matrix[gridRow];
+  const gridNames=[], gridCols=[];
+  for(let c=2;c<hdr.length;c++){
+    const v=String(hdr[c]).trim();
+    if(v){gridNames.push(v);gridCols.push(c)}
+  }
+  window._dataRows = matrix.slice(gridRow+1);
+  window._gridCols = gridCols;
+
+  const sel = document.getElementById('gridSelect');
+  sel.innerHTML='<option value="">— Select a Grid Substation —</option>';
+  gridNames.forEach((name,i)=>{
+    const o=document.createElement('option');
+    o.value=i; o.textContent=name; sel.appendChild(o);
+  });
+  document.getElementById('sel-row').style.display='flex';
+  document.getElementById('dash').style.display='none';
+  sel.value='';
+}
+
+document.getElementById('gridSelect').addEventListener('change', function() {
+  const idx=this.value, name=this.options[this.selectedIndex].text;
+  if(idx===''){document.getElementById('dash').style.display='none';return}
+  const col=window._gridCols[+idx];
+  allRows = (window._dataRows||[]).map(row=>{
+    const title=String(row[1]||'').trim();
+    const val=String(row[col]!==undefined?row[col]:'').trim();
+    if(!title||title.startsWith('NOTE:')) return null;
+    const isSection=!val&&window._gridCols.every(c=>String(row[c]||'').trim()==='');
+    return {title,raw:val,status:val?classify(val):'na',section:isSection};
+  }).filter(Boolean);
+
+  document.getElementById('tbl-title').textContent=name.toUpperCase();
+  renderStats();renderCharts();renderTable(allRows);
+  document.getElementById('dash').style.display='block';
+  document.getElementById('dash').scrollIntoView({behavior:'smooth'});
+});
+
+document.getElementById('search').addEventListener('input',applyFilters);
+document.getElementById('flt').addEventListener('change',applyFilters);
+function applyFilters(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const f=document.getElementById('flt').value;
+  renderTable(allRows.filter(r=>(!q||r.title.toLowerCase().includes(q)||r.raw.toLowerCase().includes(q))&&(!f||r.status===f)));
+}
+
+function getCounts(){const c={ok:0,bad:0,rev:0,na:0};allRows.filter(r=>!r.section).forEach(r=>c[r.status]++);return c}
+function renderStats(){
+  const c=getCounts();
+  document.getElementById('s-tot').textContent=allRows.filter(r=>!r.section).length;
+  document.getElementById('s-ok').textContent=c.ok;
+  document.getElementById('s-bad').textContent=c.bad;
+  document.getElementById('s-rev').textContent=c.rev+c.na;
+}
+
+function destroyChart(k){if(charts[k]){charts[k].destroy();charts[k]=null}}
+function renderCharts(){
+  const c=getCounts(), items=allRows.filter(r=>!r.section), total=items.length;
+  const score=total?Math.round((c.ok/total)*100):0;
+  const gc=score>=75?'#00e676':score>=45?'#ffb020':'#ff3d57';
+
+  destroyChart('donut');
+  charts.donut=new Chart(document.getElementById('donut'),{type:'doughnut',
+    data:{labels:['OK','Issues','Review','N/A'],datasets:[{data:[c.ok,c.bad,c.rev,c.na],
+      backgroundColor:['rgba(0,230,118,.75)','rgba(255,61,87,.75)','rgba(255,176,32,.75)','rgba(74,92,122,.5)'],
+      borderColor:['#00e676','#ff3d57','#ffb020','#4a5c7a'],borderWidth:1.5,hoverOffset:8}]},
+    options:{cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:12,boxWidth:11,color:'#c8d4ea',font:{size:11}}}}}
+  });
+
+  destroyChart('gauge');
+  document.getElementById('g-pct').textContent=score+'%';
+  document.getElementById('g-pct').style.color=gc;
+  charts.gauge=new Chart(document.getElementById('gauge'),{type:'doughnut',
+    data:{datasets:[{data:[score,100-score,100],backgroundColor:[gc,'rgba(36,48,80,.6)','transparent'],borderWidth:0,circumference:180,rotation:270}]},
+    options:{cutout:'76%',plugins:{legend:{display:false},tooltip:{enabled:false}}}
+  });
+
+  const cats={};let curSec='General';
+  allRows.forEach(r=>{if(r.section){curSec=r.title.slice(0,20);return}
+    if(!cats[curSec])cats[curSec]={ok:0,t:0};
+    cats[curSec].t++;if(r.status==='ok')cats[curSec].ok++;
+  });
+  const ck=Object.keys(cats).slice(0,8);
+  const cv=ck.map(k=>cats[k].t?Math.round((cats[k].ok/cats[k].t)*100):0);
+  destroyChart('radar');
+  charts.radar=new Chart(document.getElementById('radar'),{type:'radar',
+    data:{labels:ck.map(k=>k.length>14?k.slice(0,14)+'…':k),
+      datasets:[{label:'%',data:cv,fill:true,backgroundColor:'rgba(0,230,118,.1)',borderColor:'#00e676',pointBackgroundColor:'#00e676',pointRadius:3}]},
+    options:{scales:{r:{min:0,max:100,ticks:{stepSize:25,backdropColor:'transparent',color:'#4a5c7a'},
+      grid:{color:'rgba(36,48,80,.9)'},angleLines:{color:'rgba(36,48,80,.9)'},pointLabels:{color:'#c8d4ea',font:{size:10}}}},
+      plugins:{legend:{display:false}}}
+  });
+
+  const top=[...items].sort((a,b)=>b.raw.length-a.raw.length).slice(0,14);
+  const cm={ok:'rgba(0,230,118,.7)',bad:'rgba(255,61,87,.7)',rev:'rgba(255,176,32,.7)',na:'rgba(74,92,122,.5)'};
+  destroyChart('bar');
+  charts.bar=new Chart(document.getElementById('bar'),{type:'bar',
+    data:{labels:top.map(r=>r.title.length>38?r.title.slice(0,38)+'…':r.title),
+      datasets:[{data:top.map(r=>r.raw.length),backgroundColor:top.map(r=>cm[r.status]),borderRadius:4,borderSkipped:false}]},
+    options:{indexAxis:'y',plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:'rgba(36,48,80,.6)'},ticks:{color:'#4a5c7a'}},y:{grid:{display:false},ticks:{color:'#c8d4ea',font:{size:10}}}}}
+  });
+}
+
+function renderTable(rows){
+  const tbody=document.getElementById('tbody');
+  tbody.innerHTML='';
+  if(!rows.length){tbody.innerHTML='<tr><td colspan="4" class="empty">NO RECORDS MATCH</td></tr>';return}
+  let n=0;
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    if(r.section){tr.className='sec-row';tr.innerHTML=`<td colspan="4">▸ ${esc(r.title)}</td>`}
+    else{
+      n++;tr.className='fade';tr.style.animationDelay=Math.min(n*10,200)+'ms';
+      tr.innerHTML=`<td class="num">${String(n).padStart(2,'0')}</td><td class="itm">${esc(r.title)}</td><td><span class="chip ${chipCls[r.status]}">${chipLabel[r.status]}</span></td><td>${esc(r.raw).replace(/\n/g,'<br>')}</td>`;
+    }
+    tbody.appendChild(tr);
+  });
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+</script>
+</body>
+</html>
