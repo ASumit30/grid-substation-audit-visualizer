@@ -1,0 +1,11 @@
+# Operational audit data — do not commit
+*.xlsx
+*.xls
+*.csv
+
+# Local / generated files
+.DS_Store
+Thumbs.db
+node_modules/
+.env
+.env.*
