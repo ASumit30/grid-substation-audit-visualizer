@@ -1,4 +1,4 @@
-# grid substation audit visualizer  
+# Grid Substation Audit Visualizer  
 
 a half‑baked, browser‑only dashboard that pretends to turn endless excel audit sheets into “interactive” charts. because why would anyone actually read a spreadsheet when you can stare at a donut chart that tells you nothing?
 
