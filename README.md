@@ -1,68 +1,49 @@
-# Grid Substation Audit Visualizer
+# grid substation audit visualizer  
 
-A browser-based dashboard for turning System & Protection Audit spreadsheets into interactive, substation-wise visual summaries.
+a half‑baked, browser‑only dashboard that pretends to turn endless excel audit sheets into “interactive” charts. because why would anyone actually read a spreadsheet when you can stare at a donut chart that tells you nothing?
 
-**Live application:** https://systemauditinfo.netlify.app
+## what even is this
 
-## Project context
+it’s basically a glorified file‑picker that reads `.xlsx`/`.xls`/`.csv` in the **client**, then spits out a handful of Chart.js doughnuts, a radar that looks like a pizza, and a PWA‑ish offline mode that only works after you’ve visited the site once. built with vanilla js, a sprinkle of SheetJS, and a dash of “we let AI write most of the code”.
 
-Developed to support the data-visualization needs of an electrical engineering professional working with audit data associated with the **Extra High Tension (O&M) Circle, Jeypore, Odisha**. The application makes large audit spreadsheets easier to explore through summary metrics, charts, search, and status filters.
+> disclaimer: this isn’t an official product, it’s just a hobby project that someone thought was worth documenting. don’t sue us if it blows up your power grid.
 
-The project was built using an **AI-assisted development workflow**, with the author directing the requirements and iteratively refining the application.
+## features (aka “nice-to‑have nonsense”)
 
-> This repository documents an independent software project. It should not be interpreted as an official product, endorsement, or formal deployment by the organization unless separately confirmed.
+- drag‑and‑drop or click‑to‑upload your audit files (because typing a path is too mainstream)
+- hop between worksheets in multi‑sheet workbooks – if you can figure out which tab actually has data
+- a separate dashboard per substation, each with the same generic totals and status counts (OK, Issue, Review, N/A) – because naming things is hard
+- doughnut, gauge, radar, and bar charts that look impressive on a demo but are useless for real analysis
+- a search box that filters the table by status – you can finally find that one “Issue” you missed in the 300‑row nightmare
+- install as a PWA, which essentially means the browser will cache the same three files forever
+- zero backend, because who needs a server when you’ve already wasted enough time on the front end?
 
-## Features
+## how to run it locally (yes, you actually have to)
 
-- Upload Excel (`.xlsx`, `.xls`) and CSV files using file selection or drag and drop.
-- Switch between worksheets in multi-sheet Excel workbooks.
-- View a separate dashboard for each grid substation.
-- Review totals and status counts for OK, Issue, Review, and N/A records.
-- Explore doughnut, compliance gauge, category radar, and detail bar charts.
-- Search audit items and filter the table by status.
-- Install the application as a Progressive Web App (PWA), with service-worker caching for offline use after assets have been cached.
-- Parse spreadsheet files in the browser; this codebase does not include an application backend.
-
-## Technology
-
-- HTML5, CSS3, vanilla JavaScript
-- [SheetJS](https://sheetjs.com/) for Excel parsing
-- [Chart.js](https://www.chartjs.org/) for visualizations
-- Web App Manifest and Service Worker for PWA support
-- [Netlify](https://www.netlify.com/) for hosting
-
-## Run locally
-
-The project is a static web application. From the project directory, start a local static server:
+the app is just static files, so spin up any dumb http server. the original author used python, so we’ll keep that for nostalgia’s sake:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000> in your browser. A local server is recommended because service workers require an appropriate origin (such as `localhost` or HTTPS).
+then point your browser at <http://localhost:8000>. you need a real origin (localhost or https) otherwise the service‑worker will throw a tantrum.
 
-## Expected spreadsheet layout
+## expected spreadsheet layout (read the docs, not the code)
 
-The parser expects a worksheet with:
+the parser is hard‑coded to look for a header row where substation names start in column **C**, the audit item title lives in column **B**, and everything from **C** onward is just remarks. if your sheet deviates even a smidge, you’ll have to hack the parser yourself – good luck with that.
 
-- A grid-substation header row, with substation names starting from column C.
-- Column B containing the audit item title.
-- Columns C onward containing remarks for each substation.
+## classification limitation (spoiler: it’s terrible)
 
-The parser attempts to detect the header row near the top of the worksheet. Workbooks with a different layout may need parser adjustments.
+remarks are classified by a set of keyword heuristics. fancy phrasing, numbers, or anything that isn’t “ok”/“issue”/… will probably get the wrong label. the resulting “compliance” numbers are meant as a *suggestion*, not a certified engineering verdict. double‑check the original workbook, unless you enjoy guessing.
 
-## Classification limitation
+## data & privacy (or how not to leak everything)
 
-Audit remarks are classified using keyword-based rules. Unusual phrasing, context, or numeric values may be classified incorrectly. The resulting labels and compliance visualization are decision-support aids only; they are **not an engineering inspection, protection assessment, or certified compliance determination**. Verify the original audit remarks before relying on a result.
+- no real audit workbooks are shipped – you’ll have to provide your own misery
+- `.xlsx`, `.xls`, `.csv` files are ignored by git (thanks, `.gitignore`)
+- don’t commit any sensitive data, credentials, or screenshots; the app runs **entirely in the browser**, so whatever you load stays on your machine (unless you’re a glutton for sharing)
 
-## Data and privacy
+## author
 
-- Real operational audit workbooks are not included in this repository.
-- Spreadsheet files (`.xlsx`, `.xls`, `.csv`) are excluded by `.gitignore`.
-- Do not commit operationally sensitive spreadsheets, personal data, credentials, or screenshots containing confidential information.
-- The application processes selected files in the browser; avoid sharing the original workbook publicly.
+**a sumit ranjan** – apparently believes email is still a thing: <sumitworkcode@gmail.com>  
 
-## Author
-
-**A Sumit Ranjan**  
-Contact: <sumitworkcode@gmail.com>
+that's it. if you actually find this useful, congratulations, you’ve just wasted less time than most. if not, well, there’s always the original spreadsheet.
