@@ -44,6 +44,6 @@ remarks are classified by a set of keyword heuristics. fancy phrasing, numbers, 
 
 ## author
 
-**a sumit ranjan** – apparently believes email is still a thing: <sumitworkcode@gmail.com>  
+**A Sumit Ranjan ** – apparently believes email is still a thing: <sumitworkcode@gmail.com>  
 
 that's it. if you actually find this useful, congratulations, you’ve just wasted less time than most. if not, well, there’s always the original spreadsheet.
