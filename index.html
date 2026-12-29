@@ -174,6 +174,11 @@ tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
 #chart-notice{display:none;margin:12px 0;color:var(--amber)}
 .audit-note{margin:0 0 14px;color:var(--text);font-size:13px}
 @media(max-width:580px){.cgrid{grid-template-columns:minmax(0,1fr)}.cc{min-width:0}#gridSelect{min-width:0;width:100%}}
+button.tfilter:disabled{opacity:.5;cursor:default}
+.tfilter:focus-visible,.tsearch:focus-visible{outline:2px solid var(--amber)}
+#matches{font-size:13px;flex:1 0 100%}
+#tbl-title,td{overflow-wrap:anywhere}
+@media(max-width:600px){.tfilter,.tsearch{min-height:44px;font-size:16px}}
 </style>
 </head>
 <body>
@@ -247,8 +252,8 @@ tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
     <div id="tbl-wrap">
       <div class="tbar">
         <h4 id="tbl-title">RECORDS</h4>
-        <input class="tsearch" id="search" type="text" placeholder="🔍 Search…"/>
-        <select class="tfilter" id="flt">
+        <input class="tsearch" id="search" aria-label="Search items and remarks" type="text" placeholder="🔍 Search…"/>
+        <select class="tfilter" id="flt" aria-label="Filter records by status">
           <option value="">All</option>
           <option value="ok">✅ OK</option>
           <option value="bad">🔴 Issues</option>
@@ -256,9 +261,14 @@ tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
           <option value="na">⚪ N/A</option>
         </select>
       </div>
+      <div class="tbar"><span id="matches" role="status"></span>
+        <button class="tfilter" id="reset">Clear filters</button>
+        <button class="tfilter" id="prev">Previous</button>
+        <button class="tfilter" id="next">Next</button>
+      </div>
       <div class="tscroll">
         <table>
-          <thead><tr><th>#</th><th>Audit Item</th><th>Status</th><th>Remarks</th></tr></thead>
+          <thead><tr><th>Source row</th><th>Audit Item</th><th>Status</th><th>Remarks</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
       </div>
@@ -325,8 +335,8 @@ function classify(v) {
   if (/^(ok|good|pass|passed|compliant|satisfactory|done|complete|completed|normal|serviceable|functional|operational|within limit|within limits|no fault|no defect)$/.test(t)) return 'ok';
   if (/\b(not ok|not available|not compliant|non[- ]?compliant|fail(?:ed|ure)?|fault(?:y|s)?|defect(?:ive|s)?|issue(?:s)?|problem(?:s)?|error(?:s)?|bad|overdue|expired|missing|urgent|damaged?|broken|corroded|critical)\b/.test(t)) {
     // Mixed or negated language needs human interpretation.
-    if (/\b(no|without|resolved|repaired|fixed|cleared|ok|passed|normal)\b/.test(t) && !/^(not ok|not available|not compliant)$/.test(t)) return 'rev';
-    if (/^not ok(?:[.!])?$/.test(t)) return 'bad';
+    if (/^(not ok|not available|not compliant|non[- ]?compliant)$/.test(t)) return 'bad';
+    if (/\b(no|not|never|without|resolved|repaired|fixed|cleared|ok|pass|passed|normal|good|satisfactory|compliant|functional|operational|serviceable|completed?)\b/.test(t.replace(/non[- ]compliant/g,'noncompliant'))) return 'rev';
     return 'bad';
   }
   return 'rev'; // numbers, yes/no, blank, and novel text have no validated threshold
@@ -437,10 +447,14 @@ function activateSheet(name) {
   try {
     const ws = wb?.Sheets[name];
     if (!ws) throw new Error('Worksheet unavailable.');
-    processMatrix(XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false}));
+    if (!ws['!ref']) throw new Error('Empty worksheet.');
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    range.s.c = 0; // Keep absolute column positions even when A is empty.
+    processMatrix(XLSX.utils.sheet_to_json(ws,{header:1,range,blankrows:true,raw:true}), range.s.r);
   } catch (error) { showError(error.message || 'Unable to import worksheet.'); }
 }
-function processMatrix(matrix) {
+let firstRecord = 1;
+function processMatrix(matrix, offset = 0) {
   clearDashboard(); clearError();
   let gridRow = -1;
   // Do not treat arbitrary rows containing remarks as station headings.
@@ -460,11 +474,26 @@ function processMatrix(matrix) {
     const v=value(hdr[c]);
     if(v){gridNames.push(v);gridCols.push(c);}
   }
-  window._dataRows = matrix.slice(gridRow+1);
+  firstRecord = offset + gridRow + 2;
+  const records = matrix.slice(gridRow+1);
+  let hasItems = false;
+  for (const [i,row] of records.entries()) {
+    const title = value(row[1]);
+    if (/^note:/i.test(title)) continue;
+    const filled = row.findIndex((v,c)=>c>=2 && value(v) && !value(hdr[c]));
+    if (filled >= 0) return showError('Missing station name in column '+(filled+1)+' for record '+(firstRecord+i)+'.');
+    const remarks = gridCols.some(c=>value(row[c]));
+    if (!title && remarks) return showError('Missing audit item in column B at record '+(firstRecord+i)+'.');
+    if (title && (remarks || !/^(section|category)\b/i.test(title))) hasItems = true;
+  }
+  if (!hasItems) return showError('No audit items below the header.');
+  window._dataRows = records;
   window._gridCols = gridCols;
   const sel = byId('gridSelect');
+  const frequency = new Map();
+  for (const name of gridNames) frequency.set(name,(frequency.get(name)||0)+1);
   gridNames.forEach((name,i) => {
-    const label = gridNames.filter(n=>n===name).length > 1 ? name+' (column '+(gridCols[i]+1)+')' : name;
+    const label = frequency.get(name) > 1 ? name+' (column '+(gridCols[i]+1)+')' : name;
     sel.add(new Option(label, String(i)));
   });
   byId('sel-row').style.display='flex';
@@ -473,12 +502,12 @@ document.getElementById('gridSelect').addEventListener('change', function() {
   const idx=this.value, name=this.options[this.selectedIndex].text;
   if(idx===''){document.getElementById('dash').style.display='none';return}
   const col=window._gridCols[+idx];
-  allRows = (window._dataRows||[]).map(row=>{
+  allRows = (window._dataRows||[]).map((row,i)=>{
     const title=value(row[1]);
     const val=value(row[col]);
     if(!title||/^note:/i.test(title)) return null;
     const isSection=/^(section|category)\b/i.test(title)&&window._gridCols.every(c=>!value(row[c]));
-    return {title,raw:val,status:classify(val),section:isSection};
+    return {source:firstRecord+i,title,raw:val,status:classify(val),section:isSection};
   }).filter(Boolean);
 
   document.getElementById('tbl-title').textContent=name.toUpperCase();
@@ -490,10 +519,41 @@ document.getElementById('gridSelect').addEventListener('change', function() {
 
 document.getElementById('search').addEventListener('input',applyFilters);
 document.getElementById('flt').addEventListener('change',applyFilters);
-function applyFilters(){
-  const q=document.getElementById('search').value.toLowerCase();
-  const f=document.getElementById('flt').value;
-  renderTable(allRows.filter(r=>r.section ? (!q&&!f) : ((!q||r.title.toLowerCase().includes(q)||r.raw.toLowerCase().includes(q))&&(!f||r.status===f))));
+let page = 0;
+const pageSize = 100;
+byId('reset').addEventListener('click',()=>{
+  byId('search').value = byId('flt').value = '';
+  applyFilters();
+});
+byId('prev').addEventListener('click',()=>showPage(page-1));
+byId('next').addEventListener('click',()=>showPage(page+1));
+function applyFilters(){ showPage(0); }
+function showPage(requested){
+  const q = byId('search').value.trim().toLowerCase(), f = byId('flt').value;
+  const matches = [], headings = new Map();
+  let section;
+  for (const row of allRows) {
+    if (row.section) { section = row; continue; }
+    if (f && row.status !== f) continue;
+    if (q && !row.title.toLowerCase().includes(q) && !row.raw.toLowerCase().includes(q)) continue;
+    if (section) headings.set(row,section);
+    matches.push(row);
+  }
+  page = Math.max(0,Math.min(requested,Math.ceil(matches.length/pageSize)-1));
+  const start = page*pageSize, end = Math.min(start+pageSize,matches.length);
+  byId('matches').textContent = (end ? (start+1)+'–'+end+' of '+matches.length : '0 matches') +
+    ' · Filters affect the table only';
+  byId('prev').disabled = !page;
+  byId('next').disabled = end === matches.length;
+  const rows = [];
+  let last;
+  for (const row of matches.slice(start,end)) {
+    const heading = headings.get(row);
+    if (heading && heading !== last) rows.push(heading);
+    last = heading;
+    rows.push(row);
+  }
+  renderTable(rows);
 }
 
 function getCounts(){const c={ok:0,bad:0,rev:0,na:0};allRows.filter(r=>!r.section).forEach(r=>c[r.status]++);return c}
@@ -508,12 +568,14 @@ function renderStats(){
 
 function destroyChart(k){if(charts[k]){charts[k].destroy();charts[k]=null}}
 function renderCharts(){
-  if(typeof Chart === 'undefined') { byId('chart-notice').style.display='block';return; }
-  byId('chart-notice').style.display='none';
   const c=getCounts(), items=allRows.filter(r=>!r.section), total=items.length-c.na;
   const score=total?Math.round((c.ok/total)*100):0;
   const gc=score>=75?'#00e676':score>=45?'#ffb020':'#ff3d57';
 
+  document.getElementById('g-pct').textContent=total?score+'%':'—';
+  document.getElementById('g-pct').style.color=gc;
+  if(typeof Chart === 'undefined') { byId('chart-notice').style.display='block';return; }
+  byId('chart-notice').style.display='none';
   destroyChart('donut');
   charts.donut=new Chart(document.getElementById('donut'),{type:'doughnut',
     data:{labels:['OK','Issues','Review','N/A'],datasets:[{data:[c.ok,c.bad,c.rev,c.na],
@@ -523,8 +585,6 @@ function renderCharts(){
   });
 
   destroyChart('gauge');
-  document.getElementById('g-pct').textContent=total?score+'%':'—';
-  document.getElementById('g-pct').style.color=gc;
   charts.gauge=new Chart(document.getElementById('gauge'),{type:'doughnut',
     data:{datasets:[{data:[score,100-score],backgroundColor:[gc,'rgba(36,48,80,.6)'],borderWidth:0,circumference:180,rotation:270}]},
     options:{cutout:'76%',plugins:{legend:{display:false},tooltip:{enabled:false}}}
@@ -536,11 +596,11 @@ function renderCharts(){
     if(r.status==='na')return;
     cats[curSec].t++;if(r.status==='ok')cats[curSec].ok++;
   });
-  const ck=Object.keys(cats).slice(0,8);
+  const ck=Object.keys(cats);
   const cv=ck.map(k=>cats[k].t?Math.round((cats[k].ok/cats[k].t)*100):null);
   destroyChart('radar');
   charts.radar=new Chart(document.getElementById('radar'),{type:'radar',
-    data:{labels:ck.map(k=>k.length>14?k.slice(0,14)+'…':k),
+    data:{labels:ck,
       datasets:[{label:'%',data:cv,fill:true,backgroundColor:'rgba(0,230,118,.1)',borderColor:'#00e676',pointBackgroundColor:'#00e676',pointRadius:3}]},
     options:{scales:{r:{min:0,max:100,ticks:{stepSize:25,backdropColor:'transparent',color:'#4a5c7a'},
       grid:{color:'rgba(36,48,80,.9)'},angleLines:{color:'rgba(36,48,80,.9)'},pointLabels:{color:'#c8d4ea',font:{size:10}}}},
@@ -568,7 +628,7 @@ function renderTable(rows){
     if(r.section){tr.className='sec-row';tr.innerHTML=`<td colspan="4">▸ ${esc(r.title)}</td>`}
     else{
       n++;tr.className='fade';tr.style.animationDelay=Math.min(n*10,200)+'ms';
-      tr.innerHTML=`<td class="num">${String(n).padStart(2,'0')}</td><td class="itm">${esc(r.title)}</td><td><span class="chip ${chipCls[r.status]}">${chipLabel[r.status]}</span></td><td>${esc(r.raw).replace(/\n/g,'<br>')}</td>`;
+      tr.innerHTML=`<td class="num">${r.source}</td><td class="itm">${esc(r.title)}</td><td><span class="chip ${chipCls[r.status]}">${chipLabel[r.status]}</span></td><td>${esc(r.raw).replace(/\n/g,'<br>')}</td>`;
     }
     tbody.appendChild(tr);
   });

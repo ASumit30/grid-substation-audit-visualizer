@@ -35,7 +35,32 @@ document.getElementById('flt').value='bad';scope.applyFilters();assert.equal(run
 select(1);assert.equal(run("allRows.filter(r=>r.status==='bad')[0].raw"),'Not available');
 scope.processMatrix([['junk']]);assert.equal(document.getElementById('dash').style.display,'none');assert.equal(document.getElementById('upload-error').style.display,'block');
 scope.processMatrix([['No','Audit Item','Station A'],[1,'Check','Pass']]);select(0);assert.equal(document.getElementById('s-ok').textContent,1);
+check('not damaged','rev');
+check('Good but faulty','rev');
+check('non-compliant equipment','bad');
+const header = ['No','Audit Item','Station'];
+for (const rows of [[],[[1,'','Fault']],[[1,'Alarm','OK','Fault']],[[1,'Section A','']]]) {
+  scope.processMatrix([header,...rows]);
+  assert.equal(document.getElementById('upload-error').style.display,'block');
+  assert.equal(sel.children.length,1);
+}
+scope.processMatrix([header,...Array.from({length:101},(_,i)=>[i,'Item '+i,i===100?'Fault':'OK'])]);
+select(0);
+assert.equal(table.children.length,100);
+document.getElementById('next').events.click();
+assert.equal(table.children.length,1);
+assert.match(table.children[0].innerHTML,/>102<\/td>/);
+document.getElementById('flt').value='bad';
+scope.applyFilters();
+assert.match(table.children[0].innerHTML,/>102<\/td>/);
+document.getElementById('reset').events.click();
+assert.equal(table.children.length,100);
+assert.equal(document.getElementById('g-pct').textContent,'99%');
+scope.processMatrix([header,[1,'Test','N/A']]);
+select(0);
+assert.equal(document.getElementById('g-pct').textContent,'—');
 (async()=>{await scope.handleFile({name:'<img src=x>.csv',size:10,text:async()=> 'No,Audit Item,Station A\n1,Check,OK'});assert.equal(document.getElementById('file-pill').textContent.includes('<img src=x>'),true);assert.equal(document.getElementById('file-pill').innerHTML,'');await scope.handleFile({name:'invalid.exe',size:10});assert.equal(document.getElementById('dash').style.display,'none');assert.match(document.getElementById('upload-error').textContent,/Choose/);
 let release;const pending=scope.handleFile({name:'old.csv',size:10,text:()=>new Promise(r=>release=r)});await scope.handleFile({name:'new.csv',size:10,text:async()=> 'No,Audit Item,New Station\n1,Check,OK'});release('No,Audit Item,Old Station\n1,Check,OK');await pending;assert.equal(sel.children[1].text,'New Station');
-console.log('PASS: classifier 19 cases; multiline/BOM/escaped CSV and malformed CSV; station selection; missing and N/A totals; escaping; filters; invalid import reset; one station; filename rendering; async race.');
+console.log('PASS: classification, validation, pagination, source rows, gauge; multiline/BOM/escaped CSV and malformed CSV; station selection; missing and N/A totals; escaping; filters; invalid import reset; one station; filename rendering; async race.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
