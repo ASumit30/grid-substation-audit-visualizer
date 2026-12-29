@@ -40,3 +40,9 @@ The synthetic tests exercise the page script in a minimal DOM harness: classific
 Files are parsed in the browser; there is no upload backend. The page loads pinned third-party libraries and fonts over the network. Do not commit sensitive workbooks, screenshots or credentials.
 
 Author: **A Sumit Ranjan** · sumitworkcode@gmail.com
+
+## Tracing records
+
+The table shows 100 checks per page. Search and status filters apply to the table. The cards and charts summarize the entire selected station. Source row refers to the worksheet row or CSV record, counting a quoted multiline field as part of one record. Rows beginning with Note: in column B are excluded.
+
+Imports stop if there are no checks, a remark has no item title, or a populated station column has no name. Excel uses underlying values so a custom display format cannot turn a numeric reading into an explicit OK. Dates and numbers may look different from Excel.

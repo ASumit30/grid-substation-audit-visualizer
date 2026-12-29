@@ -19,7 +19,7 @@
   --bg:#07090f; --s1:#0e1320; --s2:#141c2e; --s3:#1a2338;
   --border:#243050; --amber:#ffb020; --amberlo:rgba(255,176,32,.1);
   --green:#00e676; --red:#ff3d57; --blue:#40b4ff;
-  --text:#c8d4ea; --muted:#4a5c7a;
+  --text:#c8d4ea; --muted:#9bacc5;
   --mono:'JetBrains Mono',monospace; --sans:'DM Sans',sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -174,6 +174,32 @@ tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
 #chart-notice{display:none;margin:12px 0;color:var(--amber)}
 .audit-note{margin:0 0 14px;color:var(--text);font-size:13px}
 @media(max-width:580px){.cgrid{grid-template-columns:minmax(0,1fr)}.cc{min-width:0}#gridSelect{min-width:0;width:100%}}
+button.tfilter:disabled{opacity:.5;cursor:default}
+.tfilter:focus-visible,.tsearch:focus-visible{outline:2px solid var(--amber)}
+#matches{font-size:13px;flex:1 0 100%}
+#tbl-title,td{overflow-wrap:anywhere}
+@media(max-width:600px){.tfilter,.tsearch{min-height:44px;font-size:16px}}
+ :root{--muted:#9bacc5;--amber:#ffc155}
+.page{max-width:1180px;padding:clamp(16px,5vw,68px) 18px 30px}
+#upload-card{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:32px;background:linear-gradient(125deg,#122337,#0c111e 70%);border:1px solid #2a3e58;padding:clamp(22px,4vw,60px)}
+.intro{text-align:left}
+.intro small{font:600 11px var(--mono);letter-spacing:2px;color:#86d4ff}
+h1{font-size:clamp(32px,4.3vw,58px);letter-spacing:-.055em;line-height:1.04;color:white;margin:18px 0}
+em{font-style:normal;color:var(--amber)}
+#upload-card .intro p{font-size:17px;line-height:1.55;max-width:400px;color:#bbcbdd}
+.intro svg{width:90%;margin-top:16px}
+.drop{border:1px dashed #536b89;background:#0a111e;border-radius:14px;padding:44px 14px;min-width:0}
+#upload-card h2{font-size:24px}
+.upload-btn{letter-spacing:0;margin:4px;padding:14px 19px}
+#demo{color:white;background:#24344d}
+.local{margin-top:16px}
+details{font-size:13px;line-height:1.7}
+summary{color:#86d4ff;cursor:pointer}
+#file-pill,#upload-error{grid-column:1/-1;min-width:0}
+#upload-card #upload-error{color:#ff9fa6}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:12px 12px 50px;position:relative}
+footer a{color:var(--amber)}
+@media(max-width:800px){#upload-card{grid-template-columns:1fr;gap:12px}.intro svg{display:none}.drop{padding:24px 8px}.upload-btn{padding:14px 12px}}
 </style>
 </head>
 <body>
@@ -199,16 +225,23 @@ tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
 
   <!-- UPLOAD -->
   <div id="upload-card">
-    <span class="up-icon">📊</span>
-    <h2>Grid Substation Audit</h2>
-    <p>Upload your audit file to visualize substation data</p>
-    <div class="fmt-row">
-      <span class="fpill">📗 .xlsx</span>
-      <span class="fpill">📘 .xls</span>
-      <span class="fpill">📄 .csv</span>
+    <div class="intro">
+      <small>SUBSTATION AUDITS</small>
+      <h1>Review your grid<br> <em>station by station.</em></h1>
+      <p>Compare audit counts, find reported issues and trace each remark to its spreadsheet row.</p>
+      <svg aria-hidden="true" viewBox="0 0 440 110" fill="none" stroke="#77c9ef" stroke-width="1.5">
+        <path d="M0 54H129M233 54H320V20H438M320 54V88H438M52 54V94M36 94H68M42 100H62M48 106H56"/>
+        <g stroke="#ffc155"><circle cx="159" cy="54" r="30"/><circle cx="203" cy="54" r="30"/><path d="M102 12V96M276 12V96" stroke-width="5"/></g>
+        <path d="M355 20h26M355 88h26" stroke="#101927" stroke-width="6"/>
+        <path d="M355 20l26 -14M355 88h26" stroke="#ffc155" stroke-width="3"/>
+        <g fill="#77c9ef"><circle cx="320" cy="54" r="4"/><circle cx="52" cy="54" r="4"/></g>
+      </svg>
     </div>
+    <div class="drop">
+    <h2>Open an audit file</h2>
+    <p>Drop a CSV, XLS or XLSX here · Up to 25 MB</p>
     <input type="file" id="fileInput" accept=".xlsx,.xls,.csv"/>
-    <label for="fileInput" class="upload-btn">📂 &nbsp;Choose File</label>
+    <label for="fileInput" class="upload-btn">Choose file ↑</label> <button class="upload-btn" id="demo">Try demo</button><p class="local">Your file stays in this browser.</p><details><summary>Spreadsheet format</summary>Put Audit Item in column B and station names from column C onwards. Enter one check per row.</details></div>
     <div id="file-pill" role="status"></div><p id="upload-error" role="alert"></p>
   </div>
 
@@ -247,8 +280,8 @@ tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
     <div id="tbl-wrap">
       <div class="tbar">
         <h4 id="tbl-title">RECORDS</h4>
-        <input class="tsearch" id="search" type="text" placeholder="🔍 Search…"/>
-        <select class="tfilter" id="flt">
+        <input class="tsearch" id="search" aria-label="Search items and remarks" type="text" placeholder="🔍 Search…"/>
+        <select class="tfilter" id="flt" aria-label="Filter records by status">
           <option value="">All</option>
           <option value="ok">✅ OK</option>
           <option value="bad">🔴 Issues</option>
@@ -256,9 +289,14 @@ tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
           <option value="na">⚪ N/A</option>
         </select>
       </div>
+      <div class="tbar"><span id="matches" role="status"></span>
+        <button class="tfilter" id="reset">Clear filters</button>
+        <button class="tfilter" id="prev">Previous</button>
+        <button class="tfilter" id="next">Next</button>
+      </div>
       <div class="tscroll">
         <table>
-          <thead><tr><th>#</th><th>Audit Item</th><th>Status</th><th>Remarks</th></tr></thead>
+          <thead><tr><th>Source row</th><th>Audit Item</th><th>Status</th><th>Remarks</th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
       </div>
@@ -266,19 +304,7 @@ tbody td{padding:10px 14px;vertical-align:top;line-height:1.6}
   </div>
 </div>
 
-<!-- FOOTER -->
-<div style="text-align:center;padding:40px 20px 60px;position:relative;z-index:1">
-  <div style="display:inline-block;background:#0e1320;border:1px solid #243050;border-radius:14px;padding:20px 32px">
-    <div style="font-family:'DM Sans',sans-serif;font-size:15px;color:#c8d4ea;margin-bottom:6px">
-      Made by <strong style="color:#ffb020">A. Sumit Ranjan</strong> with love 💖
-    </div>
-    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#4a5c7a">
-      For any error email —
-      <a href="mailto:sumitworkcode@gmail.com" style="color:#ffb020;text-decoration:none">sumitworkcode@gmail.com</a>
-    </div>
-  </div>
-</div>
-
+<footer>GridAudit by A Sumit Ranjan &nbsp; · &nbsp; <a href="mailto:sumitworkcode@gmail.com">Report a problem</a></footer>
 <script>
 // ── PWA: Register Service Worker ──────────────────────────────────────
 if ('serviceWorker' in navigator) {
@@ -311,7 +337,7 @@ window.addEventListener('appinstalled', () => {
 setInterval(() => { document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8); }, 1000);
 
 if (typeof Chart !== "undefined") {
-Chart.defaults.color = '#4a5c7a';
+Chart.defaults.color = '#9bacc5';
 Chart.defaults.font.family = "'JetBrains Mono',monospace";
 Chart.defaults.font.size = 11;
 }
@@ -325,8 +351,8 @@ function classify(v) {
   if (/^(ok|good|pass|passed|compliant|satisfactory|done|complete|completed|normal|serviceable|functional|operational|within limit|within limits|no fault|no defect)$/.test(t)) return 'ok';
   if (/\b(not ok|not available|not compliant|non[- ]?compliant|fail(?:ed|ure)?|fault(?:y|s)?|defect(?:ive|s)?|issue(?:s)?|problem(?:s)?|error(?:s)?|bad|overdue|expired|missing|urgent|damaged?|broken|corroded|critical)\b/.test(t)) {
     // Mixed or negated language needs human interpretation.
-    if (/\b(no|without|resolved|repaired|fixed|cleared|ok|passed|normal)\b/.test(t) && !/^(not ok|not available|not compliant)$/.test(t)) return 'rev';
-    if (/^not ok(?:[.!])?$/.test(t)) return 'bad';
+    if (/^(not ok|not available|not compliant|non[- ]?compliant)$/.test(t)) return 'bad';
+    if (/\b(no|not|never|without|resolved|repaired|fixed|cleared|ok|pass|passed|normal|good|satisfactory|compliant|functional|operational|serviceable|completed?)\b/.test(t.replace(/non[- ]compliant/g,'noncompliant'))) return 'rev';
     return 'bad';
   }
   return 'rev'; // numbers, yes/no, blank, and novel text have no validated threshold
@@ -371,6 +397,27 @@ card.addEventListener('dragover', e=>{e.preventDefault();card.classList.add('dra
 card.addEventListener('dragleave', ()=>card.classList.remove('drag-over'));
 card.addEventListener('drop', e=>{e.preventDefault();card.classList.remove('drag-over');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0])});
 
+document.getElementById('demo').addEventListener('click',async()=>{
+  const csv = `No,Audit Item,Demo North,Demo South
+,Section Protection,,
+1,Relay inspection,OK,Failed
+2,Trip circuit,Not tested,OK
+3,Alarm indication,Faulty,OK
+,Section Maintenance,,
+4,Service record,Overdue,OK
+5,Spare inventory,OK,Pending
+6,Inspection log,Completed,OK
+,Section Equipment,,
+7,Oil level,Normal,Review
+8,Enclosure,OK,Damaged
+9,Spare feeder,N/A,N/A`;
+  const version = uploadVersion+1;
+  await handleFile(new File([csv],'Synthetic demo.csv',{type:'text/csv'}));
+  if(version === uploadVersion){
+    byId('gridSelect').value='0';
+    byId('gridSelect').dispatchEvent(new Event('change'));
+  }
+});
 let uploadVersion = 0;
 const byId = id => document.getElementById(id);
 const value = v => String(v ?? '').trim();
@@ -437,10 +484,14 @@ function activateSheet(name) {
   try {
     const ws = wb?.Sheets[name];
     if (!ws) throw new Error('Worksheet unavailable.');
-    processMatrix(XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false}));
+    if (!ws['!ref']) throw new Error('Empty worksheet.');
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    range.s.c = 0; // Keep absolute column positions even when A is empty.
+    processMatrix(XLSX.utils.sheet_to_json(ws,{header:1,range,blankrows:true,raw:true}), range.s.r);
   } catch (error) { showError(error.message || 'Unable to import worksheet.'); }
 }
-function processMatrix(matrix) {
+let firstRecord = 1;
+function processMatrix(matrix, offset = 0) {
   clearDashboard(); clearError();
   let gridRow = -1;
   // Do not treat arbitrary rows containing remarks as station headings.
@@ -460,11 +511,26 @@ function processMatrix(matrix) {
     const v=value(hdr[c]);
     if(v){gridNames.push(v);gridCols.push(c);}
   }
-  window._dataRows = matrix.slice(gridRow+1);
+  firstRecord = offset + gridRow + 2;
+  const records = matrix.slice(gridRow+1);
+  let hasItems = false;
+  for (const [i,row] of records.entries()) {
+    const title = value(row[1]);
+    if (/^note:/i.test(title)) continue;
+    const filled = row.findIndex((v,c)=>c>=2 && value(v) && !value(hdr[c]));
+    if (filled >= 0) return showError('Missing station name in column '+(filled+1)+' for record '+(firstRecord+i)+'.');
+    const remarks = gridCols.some(c=>value(row[c]));
+    if (!title && remarks) return showError('Missing audit item in column B at record '+(firstRecord+i)+'.');
+    if (title && (remarks || !/^(section|category)\b/i.test(title))) hasItems = true;
+  }
+  if (!hasItems) return showError('No audit items below the header.');
+  window._dataRows = records;
   window._gridCols = gridCols;
   const sel = byId('gridSelect');
+  const frequency = new Map();
+  for (const name of gridNames) frequency.set(name,(frequency.get(name)||0)+1);
   gridNames.forEach((name,i) => {
-    const label = gridNames.filter(n=>n===name).length > 1 ? name+' (column '+(gridCols[i]+1)+')' : name;
+    const label = frequency.get(name) > 1 ? name+' (column '+(gridCols[i]+1)+')' : name;
     sel.add(new Option(label, String(i)));
   });
   byId('sel-row').style.display='flex';
@@ -473,12 +539,12 @@ document.getElementById('gridSelect').addEventListener('change', function() {
   const idx=this.value, name=this.options[this.selectedIndex].text;
   if(idx===''){document.getElementById('dash').style.display='none';return}
   const col=window._gridCols[+idx];
-  allRows = (window._dataRows||[]).map(row=>{
+  allRows = (window._dataRows||[]).map((row,i)=>{
     const title=value(row[1]);
     const val=value(row[col]);
     if(!title||/^note:/i.test(title)) return null;
     const isSection=/^(section|category)\b/i.test(title)&&window._gridCols.every(c=>!value(row[c]));
-    return {title,raw:val,status:classify(val),section:isSection};
+    return {source:firstRecord+i,title,raw:val,status:classify(val),section:isSection};
   }).filter(Boolean);
 
   document.getElementById('tbl-title').textContent=name.toUpperCase();
@@ -490,10 +556,41 @@ document.getElementById('gridSelect').addEventListener('change', function() {
 
 document.getElementById('search').addEventListener('input',applyFilters);
 document.getElementById('flt').addEventListener('change',applyFilters);
-function applyFilters(){
-  const q=document.getElementById('search').value.toLowerCase();
-  const f=document.getElementById('flt').value;
-  renderTable(allRows.filter(r=>r.section ? (!q&&!f) : ((!q||r.title.toLowerCase().includes(q)||r.raw.toLowerCase().includes(q))&&(!f||r.status===f))));
+let page = 0;
+const pageSize = 100;
+byId('reset').addEventListener('click',()=>{
+  byId('search').value = byId('flt').value = '';
+  applyFilters();
+});
+byId('prev').addEventListener('click',()=>showPage(page-1));
+byId('next').addEventListener('click',()=>showPage(page+1));
+function applyFilters(){ showPage(0); }
+function showPage(requested){
+  const q = byId('search').value.trim().toLowerCase(), f = byId('flt').value;
+  const matches = [], headings = new Map();
+  let section;
+  for (const row of allRows) {
+    if (row.section) { section = row; continue; }
+    if (f && row.status !== f) continue;
+    if (q && !row.title.toLowerCase().includes(q) && !row.raw.toLowerCase().includes(q)) continue;
+    if (section) headings.set(row,section);
+    matches.push(row);
+  }
+  page = Math.max(0,Math.min(requested,Math.ceil(matches.length/pageSize)-1));
+  const start = page*pageSize, end = Math.min(start+pageSize,matches.length);
+  byId('matches').textContent = (end ? (start+1)+'–'+end+' of '+matches.length : '0 matches') +
+    ' · Filters affect the table only';
+  byId('prev').disabled = !page;
+  byId('next').disabled = end === matches.length;
+  const rows = [];
+  let last;
+  for (const row of matches.slice(start,end)) {
+    const heading = headings.get(row);
+    if (heading && heading !== last) rows.push(heading);
+    last = heading;
+    rows.push(row);
+  }
+  renderTable(rows);
 }
 
 function getCounts(){const c={ok:0,bad:0,rev:0,na:0};allRows.filter(r=>!r.section).forEach(r=>c[r.status]++);return c}
@@ -508,23 +605,23 @@ function renderStats(){
 
 function destroyChart(k){if(charts[k]){charts[k].destroy();charts[k]=null}}
 function renderCharts(){
-  if(typeof Chart === 'undefined') { byId('chart-notice').style.display='block';return; }
-  byId('chart-notice').style.display='none';
   const c=getCounts(), items=allRows.filter(r=>!r.section), total=items.length-c.na;
   const score=total?Math.round((c.ok/total)*100):0;
   const gc=score>=75?'#00e676':score>=45?'#ffb020':'#ff3d57';
 
+  document.getElementById('g-pct').textContent=total?score+'%':'—';
+  document.getElementById('g-pct').style.color=gc;
+  if(typeof Chart === 'undefined') { byId('chart-notice').style.display='block';return; }
+  byId('chart-notice').style.display='none';
   destroyChart('donut');
   charts.donut=new Chart(document.getElementById('donut'),{type:'doughnut',
     data:{labels:['OK','Issues','Review','N/A'],datasets:[{data:[c.ok,c.bad,c.rev,c.na],
       backgroundColor:['rgba(0,230,118,.75)','rgba(255,61,87,.75)','rgba(255,176,32,.75)','rgba(74,92,122,.5)'],
-      borderColor:['#00e676','#ff3d57','#ffb020','#4a5c7a'],borderWidth:1.5,hoverOffset:8}]},
+      borderColor:['#00e676','#ff3d57','#ffb020','#9bacc5'],borderWidth:1.5,hoverOffset:8}]},
     options:{cutout:'70%',plugins:{legend:{position:'bottom',labels:{padding:12,boxWidth:11,color:'#c8d4ea',font:{size:11}}}}}
   });
 
   destroyChart('gauge');
-  document.getElementById('g-pct').textContent=total?score+'%':'—';
-  document.getElementById('g-pct').style.color=gc;
   charts.gauge=new Chart(document.getElementById('gauge'),{type:'doughnut',
     data:{datasets:[{data:[score,100-score],backgroundColor:[gc,'rgba(36,48,80,.6)'],borderWidth:0,circumference:180,rotation:270}]},
     options:{cutout:'76%',plugins:{legend:{display:false},tooltip:{enabled:false}}}
@@ -536,13 +633,13 @@ function renderCharts(){
     if(r.status==='na')return;
     cats[curSec].t++;if(r.status==='ok')cats[curSec].ok++;
   });
-  const ck=Object.keys(cats).slice(0,8);
+  const ck=Object.keys(cats);
   const cv=ck.map(k=>cats[k].t?Math.round((cats[k].ok/cats[k].t)*100):null);
   destroyChart('radar');
   charts.radar=new Chart(document.getElementById('radar'),{type:'radar',
-    data:{labels:ck.map(k=>k.length>14?k.slice(0,14)+'…':k),
+    data:{labels:ck,
       datasets:[{label:'%',data:cv,fill:true,backgroundColor:'rgba(0,230,118,.1)',borderColor:'#00e676',pointBackgroundColor:'#00e676',pointRadius:3}]},
-    options:{scales:{r:{min:0,max:100,ticks:{stepSize:25,backdropColor:'transparent',color:'#4a5c7a'},
+    options:{scales:{r:{min:0,max:100,ticks:{stepSize:25,backdropColor:'transparent',color:'#9bacc5'},
       grid:{color:'rgba(36,48,80,.9)'},angleLines:{color:'rgba(36,48,80,.9)'},pointLabels:{color:'#c8d4ea',font:{size:10}}}},
       plugins:{legend:{display:false}}}
   });
@@ -554,7 +651,7 @@ function renderCharts(){
     data:{labels:top.map(r=>r.title.length>38?r.title.slice(0,38)+'…':r.title),
       datasets:[{data:top.map(r=>r.raw.length),backgroundColor:top.map(r=>cm[r.status]),borderRadius:4,borderSkipped:false}]},
     options:{indexAxis:'y',plugins:{legend:{display:false}},
-      scales:{x:{grid:{color:'rgba(36,48,80,.6)'},ticks:{color:'#4a5c7a'}},y:{grid:{display:false},ticks:{color:'#c8d4ea',font:{size:10}}}}}
+      scales:{x:{grid:{color:'rgba(36,48,80,.6)'},ticks:{color:'#9bacc5'}},y:{grid:{display:false},ticks:{color:'#c8d4ea',font:{size:10}}}}}
   });
 }
 
@@ -568,7 +665,7 @@ function renderTable(rows){
     if(r.section){tr.className='sec-row';tr.innerHTML=`<td colspan="4">▸ ${esc(r.title)}</td>`}
     else{
       n++;tr.className='fade';tr.style.animationDelay=Math.min(n*10,200)+'ms';
-      tr.innerHTML=`<td class="num">${String(n).padStart(2,'0')}</td><td class="itm">${esc(r.title)}</td><td><span class="chip ${chipCls[r.status]}">${chipLabel[r.status]}</span></td><td>${esc(r.raw).replace(/\n/g,'<br>')}</td>`;
+      tr.innerHTML=`<td class="num">${r.source}</td><td class="itm">${esc(r.title)}</td><td><span class="chip ${chipCls[r.status]}">${chipLabel[r.status]}</span></td><td>${esc(r.raw).replace(/\n/g,'<br>')}</td>`;
     }
     tbody.appendChild(tr);
   });
