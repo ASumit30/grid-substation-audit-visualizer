@@ -1,0 +1,57 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const {execFile}=require('node:child_process');
+(async()=>{
+ const server=execFile('python3',['-m','http.server','8765','--bind','127.0.0.1']);
+ let browser;
+ try {
+  await new Promise((resolve,reject)=>{server.stderr.once('data',resolve);server.once('error',reject);setTimeout(resolve,900)});
+  browser=await chromium.launch({headless:true});
+  const context=await browser.newContext({viewport:{width:390,height:844}});
+  const p=await context.newPage(), errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.goto('http://127.0.0.1:8765/',{waitUntil:'load',timeout:60000});
+  assert.equal(await p.evaluate(()=>typeof XLSX),'object','SheetJS loaded');
+  assert.equal(await p.evaluate(()=>typeof Chart),'function','Chart.js loaded');
+  const upload=async(name,buffer,mimeType='text/csv')=>p.locator('#fileInput').setInputFiles({name,mimeType,buffer});
+  await upload('synthetic.csv',Buffer.from('No,Audit Item,Grid A,Grid B\r\n1,Alarm,Not OK,OK\r\n2,Resistance,12.5 Ω,Not available\r\n3,Blank,,\r\n4,Exempt,N/A,OK\r\n5,Details,"one\n two",OK'));
+  await p.locator('#gridSelect').waitFor({state:'visible'});
+  await p.locator('#gridSelect').selectOption('0');
+  assert.deepEqual(await p.evaluate(()=>['s-tot','s-ok','s-bad','s-rev','s-na'].map(id=>document.getElementById(id).textContent)),['5','0','1','3','1']);
+  assert.equal(await p.locator('#chart-notice').isVisible(),false,'charts render');
+  await p.locator('#flt').selectOption('bad');
+  assert.equal(await p.locator('#tbody tr').count(),1);
+  await p.locator('#gridSelect').selectOption('1');
+  assert.match(await p.locator('#tbody').innerText(),/Not available/);
+  await upload('<img src=x>.csv',Buffer.from('bad'));
+  await p.locator('#upload-error').waitFor({state:'visible'});
+  assert.equal(await p.locator('#dash').isVisible(),false);
+  assert.equal(await p.locator('#file-pill img').count(),0);
+  const binary=await p.evaluate(()=>{
+   const wb=XLSX.utils.book_new();
+   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['No','Audit Item','Station A'],[1,'Check','OK']]),'Valid');
+   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['invalid']]),'Invalid');
+   return Array.from(new Uint8Array(XLSX.write(wb,{bookType:'xlsx',type:'array'})));
+  });
+  await upload('synthetic.xlsx',Buffer.from(binary),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  await p.getByRole('button',{name:'Valid',exact:true}).waitFor();
+  await p.locator('#gridSelect').selectOption('0');
+  assert.equal(await p.locator('#s-ok').innerText(),'1');
+  await p.getByRole('button',{name:'Invalid',exact:true}).click();
+  await p.locator('#upload-error').waitFor({state:'visible'});
+  assert.equal(await p.locator('#dash').isVisible(),false);
+  await p.getByRole('button',{name:'Valid',exact:true}).click();
+  await p.locator('#gridSelect').selectOption('0');
+  assert.equal(await p.locator('#s-ok').innerText(),'1');
+  await p.evaluate(()=>navigator.serviceWorker.ready);
+  await p.waitForFunction(()=>navigator.serviceWorker.controller!==null,{timeout:30000});
+  await context.setOffline(true);
+  await p.reload({waitUntil:'domcontentloaded',timeout:30000});
+  await upload('offline.csv',Buffer.from('No,Audit Item,Station A\n1,Check,Pass'));
+  await p.locator('#gridSelect').waitFor({state:'visible'});
+  await p.locator('#gridSelect').selectOption('0');
+  assert.equal(await p.locator('#s-ok').innerText(),'1');
+  assert.deepEqual(errors,[]);
+  console.log('PASS actual browser CSV/XLSX, charts, filtering, invalid sheet reset, filename escaping and offline CSV.');
+ } finally {if(browser) await browser.close();server.kill()}
+})().catch(e=>{console.error(e);process.exit(1)});
