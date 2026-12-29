@@ -1,4 +1,4 @@
-const CACHE = 'gridaudit-v2';
+const CACHE = 'gridaudit-v3';
 const ROOT = new URL('./', self.location.href);
 const CORE = ['./index.html', './manifest.json'];
 const CDN = [
