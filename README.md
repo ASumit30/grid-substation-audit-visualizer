@@ -1,49 +1,42 @@
-# Grid Substation Audit Visualizer  
+# Grid Substation Audit Visualizer
 
-a half‑baked, browser‑only dashboard that pretends to turn endless excel audit sheets into “interactive” charts. because why would anyone actually read a spreadsheet when you can stare at a donut chart that tells you nothing?
+Browser-only dashboard for reviewing CSV, XLS and XLSX audit records, with per-substation counts, charts, searchable remarks, and optional PWA installation.
 
-## what even is this
+## Input format
 
-it’s basically a glorified file‑picker that reads `.xlsx`/`.xls`/`.csv` in the **client**, then spits out a handful of Chart.js doughnuts, a radar that looks like a pizza, and a PWA‑ish offline mode that only works after you’ve visited the site once. built with vanilla js, a sprinkle of SheetJS, and a dash of “we let AI write most of the code”.
+- Put an explicit audit-item heading (e.g. **Audit Item** or **Parameter**) in column B, and station names in column C onward. A header with named grid/substation columns is also accepted.
+- Each subsequent row is an audit item. Use **Section ...** or **Category ...** for an explicit section-heading row with no remarks. Unmarked blank remarks remain Review.
+- One or more station columns are supported. Duplicate station names include the column number.
+- The browser accepts files up to 25 MB; CSV supports quoted fields, embedded newlines, escaped quotes and UTF-8 BOM. Invalid/empty uploads do not retain previous results.
 
-> disclaimer: this isn’t an official product, it’s just a hobby project that someone thought was worth documenting. don’t sue us if it blows up your power grid.
+## Status semantics
 
-## features (aka “nice-to‑have nonsense”)
+- OK: explicit positive remarks (e.g. OK, Passed, Compliant).
+- Issue: explicit negative remarks (e.g. Not OK, Not available).
+- Review: absent, ambiguous, mixed, unvalidated numeric readings, and context-dependent yes/no.
+- N/A: explicitly marked not applicable.
+- OK Share is the proportion of applicable records labelled OK, not a health, safety or compliance score.
 
-- drag‑and‑drop or click‑to‑upload your audit files (because typing a path is too mainstream)
-- hop between worksheets in multi‑sheet workbooks – if you can figure out which tab actually has data
-- a separate dashboard per substation, each with the same generic totals and status counts (OK, Issue, Review, N/A) – because naming things is hard
-- doughnut, gauge, radar, and bar charts that look impressive on a demo but are useless for real analysis
-- a search box that filters the table by status – you can finally find that one “Issue” you missed in the 300‑row nightmare
-- install as a PWA, which essentially means the browser will cache the same three files forever
-- zero backend, because who needs a server when you’ve already wasted enough time on the front end?
+**This is a hobby data visualizer, not a certified engineering audit or safety determination.** Review the original evidence and apply authorized station-specific thresholds independently. Do not treat labels as approval to operate equipment.
 
-## how to run it locally (yes, you actually have to)
-
-the app is just static files, so spin up any dumb http server. the original author used python, so we’ll keep that for nostalgia’s sake:
+## Run locally
 
 ```bash
 python3 -m http.server 8000
 ```
 
-then point your browser at <http://localhost:8000>. you need a real origin (localhost or https) otherwise the service‑worker will throw a tantrum.
+Open http://localhost:8000. CSV still works if chart or spreadsheet libraries fail. Offline availability depends on previously cached assets; if the spreadsheet library is unavailable, reconnect or use CSV.
 
-## expected spreadsheet layout (read the docs, not the code)
+## Regression checks
 
-the parser is hard‑coded to look for a header row where substation names start in column **C**, the audit item title lives in column **B**, and everything from **C** onward is just remarks. if your sheet deviates even a smidge, you’ll have to hack the parser yourself – good luck with that.
+```bash
+node regression.cjs
+```
 
-## classification limitation (spoiler: it’s terrible)
+The synthetic tests exercise the page script in a minimal DOM harness: classification, CSV parsing, counts, filters, import reset, filename escaping, and stale upload protection. Real Excel, chart rendering, mobile layout and PWA installation still need browser verification.
 
-remarks are classified by a set of keyword heuristics. fancy phrasing, numbers, or anything that isn’t “ok”/“issue”/… will probably get the wrong label. the resulting “compliance” numbers are meant as a *suggestion*, not a certified engineering verdict. double‑check the original workbook, unless you enjoy guessing.
+## Privacy
 
-## data & privacy (or how not to leak everything)
+Files are parsed in the browser; there is no upload backend. The page loads pinned third-party libraries and fonts over the network. Do not commit sensitive workbooks, screenshots or credentials.
 
-- no real audit workbooks are shipped – you’ll have to provide your own misery
-- `.xlsx`, `.xls`, `.csv` files are ignored by git (thanks, `.gitignore`)
-- don’t commit any sensitive data, credentials, or screenshots; the app runs **entirely in the browser**, so whatever you load stays on your machine (unless you’re a glutton for sharing)
-
-## author
-
-**A Sumit Ranjan ** – apparently believes email is still a thing: <sumitworkcode@gmail.com>  
-
-that's it. if you actually find this useful, congratulations, you’ve just wasted less time than most. if not, well, there’s always the original spreadsheet.
+Author: **A Sumit Ranjan** · sumitworkcode@gmail.com
